@@ -1,0 +1,31 @@
+{
+    "_metadata": {
+        "version": "1.0",
+        "total_gestures": 20,
+        "language": "Indian Sign Language (ISL)",
+        "description": "Maps gesture model class indices to ISL word labels",
+        "last_updated": "2026-04-01"
+    },
+    "gestures": {
+        "0": "YES",
+        "1": "NO",
+        "2": "PLEASE",
+        "3": "WATER",
+        "4": "THANK YOU",
+        "5": "HELP",
+        "6": "EAT",
+        "7": "HELLO",
+        "8": "SLEEP",
+        "9": "COME",
+        "10": "GO",
+        "11": "NAME",
+        "12": "STOP",
+        "13": "I",
+        "14": "YOU",
+        "15": "SORRY",
+        "16": "GOOD",
+        "17": "BAD",
+        "18": "MORE",
+        "19": "LESS"
+    }
+}

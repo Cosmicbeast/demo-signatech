@@ -1,0 +1,7 @@
+# SignaTech Simplified — No NLP, No TTS, No WebSocket
+# Install with: pip install -r requirements_simple.txt
+
+opencv-python>=4.8.0
+mediapipe>=0.10.7
+numpy>=1.24.0
+onnxruntime>=1.16.0
