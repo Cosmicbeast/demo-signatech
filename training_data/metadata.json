@@ -1,0 +1,14 @@
+{
+  "collection_date": "2026-04-04T06:17:57.381684",
+  "total_images": 93,
+  "classes": {
+    "wait": 0,
+    "where": 0,
+    "i_need_help": 0,
+    "stop": 0,
+    "hungry": 0,
+    "please": 37,
+    "sick": 56
+  },
+  "output_dir": "training_data"
+}

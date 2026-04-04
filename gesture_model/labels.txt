@@ -1,0 +1,7 @@
+0 wait
+1 where
+2 i need help
+3 Stop
+4  Hungry
+5 please
+6 sick

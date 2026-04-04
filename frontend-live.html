@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SignaTech Live</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      max-width: 900px;
+      width: 100%;
+      padding: 40px;
+    }
+    h1 {
+      font-size: 32px;
+      color: #333;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .subtitle {
+      text-align: center;
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 14px;
+    }
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px 20px;
+      background: #f8f9fa;
+      border-radius: 12px;
+      margin-bottom: 25px;
+    }
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      color: #555;
+    }
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ccc;
+    }
+    .status-dot.connected { background: #10b981; animation: pulse 2s infinite; }
+    .status-dot.running { background: #3b82f6; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .video-container {
+      position: relative;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 25px;
+      aspect-ratio: 16/9;
+    }
+    #videoFeed {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    #canvasOverlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      transform: scaleX(-1);
+      pointer-events: none;
+    }
+    .video-overlay {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(10px);
+      padding: 10px 15px;
+      border-radius: 8px;
+      display: flex;
+      gap: 15px;
+      color: white;
+      font-size: 13px;
+    }
+    .overlay-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .overlay-label {
+      font-size: 10px;
+      opacity: 0.7;
+      margin-bottom: 2px;
+    }
+    .overlay-value {
+      font-weight: 600;
+      color: #667eea;
+    }
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 25px;
+    }
+    button {
+      flex: 1;
+      padding: 14px 24px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-start {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+    .btn-start:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+    }
+    .btn-stop {
+      background: #ef4444;
+      color: white;
+    }
+    .btn-reset {
+      background: #6b7280;
+      color: white;
+    }
+    .gesture-display {
+      background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+      border: 2px solid #667eea;
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      margin-bottom: 25px;
+      min-height: 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .gesture-label {
+      font-size: 13px;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+    .gesture-word {
+      font-size: 36px;
+      font-weight: 800;
+      color: #667eea;
+      margin-bottom: 8px;
+    }
+    .gesture-confidence {
+      font-size: 14px;
+      color: #888;
+    }
+    .word-buffer {
+      background: #f8f9fa;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 25px;
+      min-height: 80px;
+    }
+    .word-buffer-title {
+      font-size: 12px;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+    .word-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .word-chip {
+      background: white;
+      border: 2px solid #667eea;
+      color: #667eea;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      animation: slideIn 0.3s ease-out;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .sentence-box {
+      background: #1f2937;
+      color: white;
+      border-radius: 12px;
+      padding: 25px;
+      margin-bottom: 25px;
+      min-height: 100px;
+    }
+    .sentence-title {
+      font-size: 12px;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+    .sentence-text {
+      font-size: 20px;
+      line-height: 1.6;
+      color: #f3f4f6;
+    }
+    .sentence-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+    }
+    .btn-action {
+      background: #374151;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      border: none;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-action:hover {
+      background: #4b5563;
+    }
+    .history {
+      background: #f8f9fa;
+      border-radius: 12px;
+      padding: 20px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .history-title {
+      font-size: 12px;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+    .history-item {
+      background: white;
+      border-radius: 8px;
+      padding: 12px 15px;
+      margin-bottom: 8px;
+      border-left: 3px solid #667eea;
+    }
+    .history-text {
+      font-size: 14px;
+      color: #333;
+      margin-bottom: 4px;
+    }
+    .history-time {
+      font-size: 11px;
+      color: #999;
+    }
+    .empty-state {
+      text-align: center;
+      color: #999;
+      font-size: 14px;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🤟 SignaTech Live</h1>
+    <p class="subtitle">Real-Time ISL Recognition with Browser Camera</p>
+
+    <div class="status-bar">
+      <div class="status-item">
+        <div class="status-dot" id="wsStatus"></div>
+        <span id="wsStatusText">Disconnected</span>
+      </div>
+      <div class="status-item">
+        <div class="status-dot" id="detectionStatus"></div>
+        <span id="detectionStatusText">Idle</span>
+      </div>
+      <div class="status-item">
+        <span id="fpsDisplay">0 FPS</span>
+      </div>
+    </div>
+
+    <div class="video-container">
+      <video id="videoFeed" autoplay playsinline muted></video>
+      <canvas id="canvasOverlay"></canvas>
+      <div class="video-overlay">
+        <div class="overlay-item">
+          <div class="overlay-label">FPS</div>
+          <div class="overlay-value" id="videoFps">0</div>
+        </div>
+        <div class="overlay-item">
+          <div class="overlay-label">CONFIDENCE</div>
+          <div class="overlay-value" id="videoConf">0%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-start" id="btnStart" disabled>▶ Start Detection</button>
+      <button class="btn-stop" id="btnStop" disabled>⏸ Stop Detection</button>
+      <button class="btn-reset" id="btnReset" disabled>🔄 Reset</button>
+    </div>
+
+    <div class="gesture-display">
+      <div class="gesture-label">Current Gesture</div>
+      <div class="gesture-word" id="gestureWord">—</div>
+      <div class="gesture-confidence" id="gestureConf">Waiting...</div>
+    </div>
+
+    <div class="word-buffer">
+      <div class="word-buffer-title">Word Buffer</div>
+      <div class="word-chips" id="wordBuffer">
+        <div class="empty-state">No words detected yet</div>
+      </div>
+    </div>
+
+    <div class="sentence-box">
+      <div class="sentence-title">Completed Sentence</div>
+      <div class="sentence-text" id="sentenceText">Start signing...</div>
+      <div class="sentence-actions">
+        <button class="btn-action" id="btnSpeak">🔊 Speak</button>
+        <button class="btn-action" id="btnCopy">📋 Copy</button>
+      </div>
+    </div>
+
+    <div class="history">
+      <div class="history-title">Sentence History</div>
+      <div id="historyList">
+        <div class="empty-state">No sentences yet</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { FilesetResolver, HandLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+
+    let ws = null;
+    let handLandmarker = null;
+    let isRunning = false;
+    let animationId = null;
+    let lastVideoTime = -1;
+    let fpsCounter = 0;
+    let fpsTimer = performance.now();
+
+    const videoFeed = document.getElementById('videoFeed');
+    const canvasOverlay = document.getElementById('canvasOverlay');
+    const ctx = canvasOverlay.getContext('2d');
+
+    async function initMediaPipe() {
+      const vision = await FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+      );
+      handLandmarker = await HandLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+          delegate: 'GPU',
+        },
+        runningMode: 'VIDEO',
+        numHands: 2,
+        minHandDetectionConfidence: 0.5,
+        minHandPresenceConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+      });
+      console.log('MediaPipe ready');
+    }
+
+    async function startWebcam() {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 1280, height: 720, facingMode: 'user' }
+      });
+      videoFeed.srcObject = stream;
+      videoFeed.addEventListener('loadeddata', () => {
+        canvasOverlay.width = videoFeed.videoWidth;
+        canvasOverlay.height = videoFeed.videoHeight;
+      });
+    }
+
+    function drawLandmarks(landmarks) {
+      ctx.clearRect(0, 0, canvasOverlay.width, canvasOverlay.height);
+      if (!landmarks || landmarks.length === 0) return;
+
+      const CONNECTIONS = [
+        [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
+        [0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],
+        [0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17],
+      ];
+
+      for (const hand of landmarks) {
+        ctx.strokeStyle = 'rgba(102, 126, 234, 0.8)';
+        ctx.lineWidth = 2;
+        for (const [a, b] of CONNECTIONS) {
+          ctx.beginPath();
+          ctx.moveTo(hand[a].x * canvasOverlay.width, hand[a].y * canvasOverlay.height);
+          ctx.lineTo(hand[b].x * canvasOverlay.width, hand[b].y * canvasOverlay.height);
+          ctx.stroke();
+        }
+        for (const pt of hand) {
+          ctx.beginPath();
+          ctx.arc(pt.x * canvasOverlay.width, pt.y * canvasOverlay.height, 4, 0, Math.PI * 2);
+          ctx.fillStyle = '#667eea';
+          ctx.fill();
+        }
+      }
+    }
+
+    function processFrame() {
+      if (!isRunning || !handLandmarker) {
+        animationId = requestAnimationFrame(processFrame);
+        return;
+      }
+
+      const now = performance.now();
+      if (videoFeed.currentTime !== lastVideoTime) {
+        lastVideoTime = videoFeed.currentTime;
+        const results = handLandmarker.detectForVideo(videoFeed, now);
+        drawLandmarks(results.landmarks);
+
+        fpsCounter++;
+        if (now - fpsTimer >= 1000) {
+          document.getElementById('videoFps').textContent = Math.round(fpsCounter * 1000 / (now - fpsTimer));
+          fpsCounter = 0;
+          fpsTimer = now;
+        }
+
+        if (results.landmarks && results.landmarks.length > 0 && ws && ws.readyState === WebSocket.OPEN) {
+          const landmarks = results.landmarks[0];
+          ws.send(JSON.stringify({
+            action: 'landmarks',
+            landmarks: landmarks.map(pt => ({ x: pt.x, y: pt.y, z: pt.z }))
+          }));
+        }
+      }
+
+      animationId = requestAnimationFrame(processFrame);
+    }
+
+    function connectWebSocket() {
+      ws = new WebSocket('ws://localhost:8766');
+
+      ws.onopen = () => {
+        console.log('Connected');
+        document.getElementById('wsStatus').classList.add('connected');
+        document.getElementById('wsStatusText').textContent = 'Connected';
+        document.getElementById('btnStart').disabled = false;
+        document.getElementById('btnReset').disabled = false;
+      };
+
+      ws.onclose = () => {
+        console.log('Disconnected');
+        document.getElementById('wsStatus').classList.remove('connected');
+        document.getElementById('wsStatusText').textContent = 'Disconnected';
+        document.getElementById('btnStart').disabled = true;
+        document.getElementById('btnStop').disabled = true;
+        document.getElementById('btnReset').disabled = true;
+        setTimeout(connectWebSocket, 2000);
+      };
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        if (msg.type === 'state') {
+          document.getElementById('fpsDisplay').textContent = `${msg.fps} FPS`;
+          document.getElementById('videoConf').textContent = `${(msg.confidence * 100).toFixed(1)}%`;
+          document.getElementById('gestureWord').textContent = msg.gesture || '—';
+          document.getElementById('gestureConf').textContent = msg.gesture ? `Confidence: ${(msg.confidence * 100).toFixed(1)}%` : 'Waiting...';
+          document.getElementById('detectionStatusText').textContent = msg.builder_state;
+          
+          if (msg.word_buffer && msg.word_buffer.length > 0) {
+            document.getElementById('wordBuffer').innerHTML = msg.word_buffer.map(w => `<div class="word-chip">${w}</div>`).join('');
+          } else {
+            document.getElementById('wordBuffer').innerHTML = '<div class="empty-state">No words detected yet</div>';
+          }
+          
+          if (msg.sentence) {
+            document.getElementById('sentenceText').textContent = msg.sentence;
+          }
+        } else if (msg.type === 'sentence') {
+          const historyList = document.getElementById('historyList');
+          if (historyList.querySelector('.empty-state')) {
+            historyList.innerHTML = '';
+          }
+          const item = document.createElement('div');
+          item.className = 'history-item';
+          item.innerHTML = `<div class="history-text">${msg.text}</div><div class="history-time">${msg.time}</div>`;
+          historyList.insertBefore(item, historyList.firstChild);
+        } else if (msg.type === 'history') {
+          const historyList = document.getElementById('historyList');
+          if (msg.items && msg.items.length > 0) {
+            historyList.innerHTML = '';
+            msg.items.reverse().forEach(item => {
+              const div = document.createElement('div');
+              div.className = 'history-item';
+              div.innerHTML = `<div class="history-text">${item.text}</div><div class="history-time">${item.time}</div>`;
+              historyList.insertBefore(div, historyList.firstChild);
+            });
+          }
+        }
+      };
+    }
+
+    document.getElementById('btnStart').addEventListener('click', () => {
+      if (!handLandmarker) {
+        alert('MediaPipe loading...');
+        return;
+      }
+      ws.send(JSON.stringify({ action: 'start' }));
+      isRunning = true;
+      document.getElementById('btnStart').disabled = true;
+      document.getElementById('btnStop').disabled = false;
+      document.getElementById('detectionStatus').classList.add('running');
+      processFrame();
+    });
+
+    document.getElementById('btnStop').addEventListener('click', () => {
+      ws.send(JSON.stringify({ action: 'stop' }));
+      isRunning = false;
+      document.getElementById('btnStart').disabled = false;
+      document.getElementById('btnStop').disabled = true;
+      document.getElementById('detectionStatus').classList.remove('running');
+      if (animationId) cancelAnimationFrame(animationId);
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      ws.send(JSON.stringify({ action: 'reset' }));
+      document.getElementById('gestureWord').textContent = '—';
+      document.getElementById('wordBuffer').innerHTML = '<div class="empty-state">No words detected yet</div>';
+      document.getElementById('sentenceText').textContent = 'Start signing...';
+    });
+
+    document.getElementById('btnSpeak').addEventListener('click', () => {
+      const text = document.getElementById('sentenceText').textContent;
+      if (text && text !== 'Start signing...') {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'en-GB';
+        speechSynthesis.speak(utterance);
+      }
+    });
+
+    document.getElementById('btnCopy').addEventListener('click', () => {
+      const text = document.getElementById('sentenceText').textContent;
+      if (text && text !== 'Start signing...') {
+        navigator.clipboard.writeText(text);
+        document.getElementById('btnCopy').textContent = '✓ Copied!';
+        setTimeout(() => {
+          document.getElementById('btnCopy').textContent = '📋 Copy';
+        }, 2000);
+      }
+    });
+
+    async function init() {
+      await initMediaPipe();
+      await startWebcam();
+      connectWebSocket();
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -56,7 +56,7 @@ logging.getLogger("urllib3").setLevel(logging.WARNING)
 logger = logging.getLogger("backend_ws")
 
 WS_HOST = "localhost"
-WS_PORT = 8765
+WS_PORT = 8766
 
 
 # ---------------------------------------------------------------------------
@@ -150,21 +150,17 @@ def pipeline_thread():
     )
     builder = SentenceBuilder(pause_timeout=2.0, max_words=15, min_words=1)
 
-    capture = VisionCapture(
-        camera_index=0, frame_width=640, frame_height=480,
-        max_hands=2, detection_confidence=0.70, tracking_confidence=0.50,
-    )
-    capture.open()
-    logger.info("Webcam opened.")
+    logger.info("Pipeline ready (no camera - waiting for frontend landmarks)")
 
     fps_counter = 0
     fps_timer   = time.time()
     last_word   = ""
     last_conf   = 0.0
     last_sentence = ""
+    current_landmarks = None
 
     try:
-        for frame, landmarks, both_hands in capture.stream():
+        while True:
             now = time.time()
             fps_counter += 1
             if now - fps_timer >= 1.0:
@@ -193,14 +189,19 @@ def pipeline_thread():
                         state.word_buffer = []
                         state.sentence = ""
                     logger.info("Pipeline RESET by frontend")
+                elif isinstance(cmd, dict) and 'landmarks' in cmd:
+                    current_landmarks = cmd['landmarks']
 
-            hand_detected = landmarks is not None
+            hand_detected = current_landmarks is not None
             stable_word   = None
 
-            # Only run inference when frontend says "start"
-            if state.running:
+            # Only run inference when frontend says "start" and has landmarks
+            if state.running and current_landmarks:
                 if use_csv and csv_clf:
-                    fv = build_feature_vector(both_hands["Left"], both_hands["Right"])
+                    # CSV classifier expects 126 floats (left + right hand)
+                    # For now, use single hand twice as placeholder
+                    fv = [coord for pt in current_landmarks for coord in [pt['x'], pt['y'], pt['z']]] * 2
+                    fv = fv[:126]  # Truncate to 126
                     try:
                         raw_id, confidence = csv_clf.predict(fv)
                         last_conf = confidence
@@ -217,9 +218,13 @@ def pipeline_thread():
                     except Exception as e:
                         logger.error("CSV inference error: %s", e)
 
-                elif landmarks is not None:
-                    fv = preprocess(landmarks)
-                    if fv is not None and model is not None:
+                elif model is not None:
+                    # Preprocess landmarks for ONNX model
+                    from vision.preprocess import preprocess
+                    # Convert dict landmarks to tuple format
+                    lm_tuples = [(pt['x'], pt['y'], pt['z']) for pt in current_landmarks]
+                    fv = preprocess(lm_tuples)
+                    if fv is not None:
                         try:
                             gesture_id, confidence = model.predict(fv)
                             last_conf = confidence
@@ -258,20 +263,16 @@ def pipeline_thread():
                 state.builder_state = builder.state.name
                 state.pause_pct     = builder.pause_progress(now)
 
-            # Broadcast to all WS clients (thread-safe via asyncio loop)
+            # Broadcast to all WS clients
             snap = state.snapshot()
             _broadcast_nowait(snap)
             if new_sentence_event:
                 _broadcast_nowait({"type": "sentence", **new_sentence_event})
 
-            # Still show OpenCV window (optional — can be removed)
-            cv2.imshow("SignaTech Backend", frame)
-            if cv2.waitKey(1) & 0xFF == ord("q"):
-                break
+            # Small sleep to avoid busy loop
+            time.sleep(0.01)
 
     finally:
-        cv2.destroyAllWindows()
-        capture.release()
         logger.info("Pipeline thread stopped.")
 
 
@@ -322,6 +323,9 @@ async def ws_handler(websocket):
                 if action in ("start", "stop", "reset"):
                     state.push_cmd(action)
                     logger.info("Command from frontend: %s", action)
+                elif action == "landmarks":
+                    # Receive landmarks from frontend
+                    state.push_cmd(msg)
             except json.JSONDecodeError:
                 pass
     except Exception:
